@@ -1,4 +1,4 @@
-#!name = WeTalk/PingMe 本地签到
+#!name = WeTalk/PingMe 本地签到 v3
 #!desc = 手机本地运行：打开 WeTalk/PingMe 自动抓参数，每天 8:30 和 20:30 自动签到+视频奖励，走手机自己的网络，不经服务器
 #!author = hyacinth-01（签到脚本改自 fmz200/wool_scripts）
 #!tag = 签到

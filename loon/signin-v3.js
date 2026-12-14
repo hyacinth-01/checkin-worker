@@ -16,7 +16,7 @@ const VIDEO_DELAY = 8000;
 startTasks().then(r => $.done());
 
 async function startTasks() {
-    console.log("开始运行签到");
+    console.log('开始运行签到 v3');
     // const raw = $prefs.valueForKey(ckKey);
     const raw = isNode ? process.env[ckKey] : $.getdata(ckKey);
     if (!raw) {
