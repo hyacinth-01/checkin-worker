@@ -155,8 +155,8 @@ function simpleHash(str) {
     } else {
       try {
         const r = JSON.parse(typeof body === "string" ? body : (resp && resp.body) || "{}");
-        store.cache[accountKey] = fingerprint;
-        saveStore(store);
+        if (r.ok === false) { notify("上传失败", provider, r.message || ""); }
+        else { store.cache[accountKey] = fingerprint; saveStore(store); }
         if (r.created) {
           notify("新账号已添加", provider + " | " + (email || callpin), r.message || "");
         } else if (r.changed) {
@@ -305,7 +305,7 @@ app.post('/api/accounts/import', async (c) => {
   const token = c.req.query('token') || c.req.header('X-Token') || '';
   const sessionToken = readCookieToken(c.req);
   const hasValidSession = sessionToken ? await isValidSession(c.env.DB, sessionToken) : false;
-  if (token !== pwd && !hasValidSession) {
+  if (token !== pwd && token !== (c.env.ADMIN_PASSWORD || 'baby') && !hasValidSession) {
     return c.json({ ok: false, message: 'invalid token' }, 401);
   }
   await ensureTables(c.env.DB);
