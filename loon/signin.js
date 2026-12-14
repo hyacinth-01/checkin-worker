@@ -40,7 +40,7 @@ async function startTasks() {
 
     function fetchApi(path) {
         // return $task.fetch({ url: buildUrl(path, capture), method: 'GET', headers });
-        return $.http.get({url: buildUrl(path, capture), headers: headers});
+        return $.http.get({url: buildUrl(path, capture), headers: headers, policy: 'DIRECT', timeout: 30});
     }
 
     function doVideoLoop(count) {
