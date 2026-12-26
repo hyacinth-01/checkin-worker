@@ -1,1 +1,2 @@
+[Proxy]
 Tailscale = tailscale,hostname=loon-iphone,allow-inbound=true
