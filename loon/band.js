@@ -89,11 +89,11 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
   } else {
     const tokenM = cap.cookie.match(/_m_h5_tk=([^_;]+)/);
     const token = tokenM ? tokenM[1] : "";
-    let tries = 0, stopped = false;
+    let tries = 0, stopped = false, pending = 0, lastMsg = "";
     const deadline = Date.now() + 90000;
     function attempt() {
       if (stopped) return;
-      tries++;
+      tries++; pending++;
       const t = Date.now();
       const data = JSON.stringify({
         orderItems: JSON.stringify([{ itemId: ITEM.itemId, number: "1", skuId: ITEM.skuId, lmItemId: ITEM.lmItemId }]),
@@ -105,6 +105,7 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
         "&appKey=" + cap.appKey + "&t=" + t + "&sign=" + sign +
         "&api=mtop.aliyun.linkedmall.order.create&v=1.0&autoMsg=true&ignTbpass=true&type=jsonp&dataType=jsonp&callback=mtopjsonp1&data=" + encodeURIComponent(data);
       $httpClient.get({ url: url, headers: { Cookie: cap.cookie, Referer: "https://pages.tmall.com/", "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15" }, timeout: 3000 }, (err, resp, body) => {
+        pending--;
         let msg = err ? String(err) : "";
         try {
           const m = (body || "").match(/mtopjsonp\d*\((.*)\)\s*$/s);
@@ -119,10 +120,11 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
           }
         } catch (e) {}
         console.log("[band] try " + tries + " " + msg);
-        if (Date.now() < deadline) setTimeout(attempt, 250);
-        else { notify("手环抢兑 v2", "没抢到", "试了 " + tries + " 次：" + msg); $done(); }
+        lastMsg = msg;
+        if (Date.now() >= deadline && pending <= 0 && !stopped) { notify("手环抢兑 v2", "没抢到", "试了 " + tries + " 次：" + lastMsg); $done(); }
       });
     }
     attempt();
+    const iv = setInterval(() => { if (stopped || Date.now() >= deadline) { clearInterval(iv); return; } attempt(); }, 300);
   }
 }
