@@ -75,7 +75,7 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
         cap.addressId = def.addressId;
         cap.points = model.buyerCurrentPoints;
         $persistentStore.write(JSON.stringify(cap), KEY);
-        notify("手环抢兑 v1", "参数已记下", "积分 " + cap.points + "，明早 10:00 自动抢");
+        notify("手环抢兑 v2", "参数已记下", "积分 " + cap.points + "，明早 10:00 自动抢");
       }
     }
   } catch (e) { console.log("[band] resp err " + e); }
@@ -84,7 +84,7 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
   // cron 抢兑
   const cap = JSON.parse($persistentStore.read(KEY) || "{}");
   if (!cap.cookie || !cap.addressId) {
-    notify("手环抢兑 v1", "没抓到参数", "先进一次手环确认订单页再抢");
+    notify("手环抢兑 v2", "没抓到参数", "先进一次手环确认订单页再抢");
     $done();
   } else {
     const tokenM = cap.cookie.match(/_m_h5_tk=([^_;]+)/);
@@ -104,7 +104,7 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
       const url = "https://h5api.m.tmall.com/h5/mtop.aliyun.linkedmall.order.create/1.0/?jsv=" + cap.jsv +
         "&appKey=" + cap.appKey + "&t=" + t + "&sign=" + sign +
         "&api=mtop.aliyun.linkedmall.order.create&v=1.0&autoMsg=true&ignTbpass=true&type=jsonp&dataType=jsonp&callback=mtopjsonp1&data=" + encodeURIComponent(data);
-      $httpClient.get({ url: url, headers: { Cookie: cap.cookie, Referer: "https://pages.tmall.com/", "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15" }, timeout: 10 }, (err, resp, body) => {
+      $httpClient.get({ url: url, headers: { Cookie: cap.cookie, Referer: "https://pages.tmall.com/", "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15" }, timeout: 3000 }, (err, resp, body) => {
         let msg = err ? String(err) : "";
         try {
           const m = (body || "").match(/mtopjsonp\d*\((.*)\)\s*$/s);
@@ -113,14 +113,14 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
             msg = (j.ret || []).join(",") + " " + ((j.data && j.data.message) || "");
             if ((j.ret || []).join("").indexOf("SUCCESS") >= 0 && j.data && j.data.code === "0000") {
               stopped = true;
-              notify("手环抢兑 v1", "抢到了！", "第 " + tries + " 次提交成功，去支付宝付款 1 元");
+              notify("手环抢兑 v2", "抢到了！", "第 " + tries + " 次提交成功，去支付宝付款 1 元");
               $done(); return;
             }
           }
         } catch (e) {}
         console.log("[band] try " + tries + " " + msg);
         if (Date.now() < deadline) setTimeout(attempt, 250);
-        else { notify("手环抢兑 v1", "没抢到", "试了 " + tries + " 次：" + msg); $done(); }
+        else { notify("手环抢兑 v2", "没抢到", "试了 " + tries + " 次：" + msg); $done(); }
       });
     }
     attempt();
