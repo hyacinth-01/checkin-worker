@@ -124,7 +124,7 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
         if (Date.now() >= deadline && pending <= 0 && !stopped) { notify("手环抢兑 v3", "没抢到", "试了 " + tries + " 次：" + lastMsg); $done(); }
       });
     }
-    attempt();
-    const iv = setInterval(() => { if (stopped || Date.now() >= deadline) { clearInterval(iv); return; } attempt(); }, 300);
+    const launch = () => { if (stopped || Date.now() >= deadline) return; attempt(); setTimeout(launch, 300); };
+    launch();
   }
 }
