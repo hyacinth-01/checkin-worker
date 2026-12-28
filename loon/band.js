@@ -75,7 +75,7 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
         cap.addressId = def.addressId;
         cap.points = model.buyerCurrentPoints;
         $persistentStore.write(JSON.stringify(cap), KEY);
-        notify("手环抢兑 v2", "参数已记下", "积分 " + cap.points + "，明早 10:00 自动抢");
+        notify("手环抢兑 v3", "参数已记下", "积分 " + cap.points + "，明早 10:00 自动抢");
       }
     }
   } catch (e) { console.log("[band] resp err " + e); }
@@ -84,7 +84,7 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
   // cron 抢兑
   const cap = JSON.parse($persistentStore.read(KEY) || "{}");
   if (!cap.cookie || !cap.addressId) {
-    notify("手环抢兑 v2", "没抓到参数", "先进一次手环确认订单页再抢");
+    notify("手环抢兑 v3", "没抓到参数", "先进一次手环确认订单页再抢");
     $done();
   } else {
     const tokenM = cap.cookie.match(/_m_h5_tk=([^_;]+)/);
@@ -114,14 +114,14 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
             msg = (j.ret || []).join(",") + " " + ((j.data && j.data.message) || "");
             if ((j.ret || []).join("").indexOf("SUCCESS") >= 0 && j.data && j.data.code === "0000") {
               stopped = true;
-              notify("手环抢兑 v2", "抢到了！", "第 " + tries + " 次提交成功，去支付宝付款 1 元");
+              notify("手环抢兑 v3", "抢到了！", "第 " + tries + " 次提交成功，去支付宝付款 1 元");
               $done(); return;
             }
           }
         } catch (e) {}
         console.log("[band] try " + tries + " " + msg);
         lastMsg = msg;
-        if (Date.now() >= deadline && pending <= 0 && !stopped) { notify("手环抢兑 v2", "没抢到", "试了 " + tries + " 次：" + lastMsg); $done(); }
+        if (Date.now() >= deadline && pending <= 0 && !stopped) { notify("手环抢兑 v3", "没抢到", "试了 " + tries + " 次：" + lastMsg); $done(); }
       });
     }
     attempt();
