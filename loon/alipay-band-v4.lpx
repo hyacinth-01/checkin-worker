@@ -1,0 +1,15 @@
+#!name = 支付宝积分手环抢兑 v4
+#!desc = 明早10:00自动抢手环10（58999积分+1元）。开抢前先进一次手环确认订单页记参数，插件在9:59:50开始反复提交90秒
+#!author = hyacinth-01
+#!tag = 抢兑
+
+[Rule]
+DOMAIN, h5api.m.tmall.com, DIRECT
+
+[Script]
+http-request https?://h5api\.m\.tmall\.com/h5/mtop\.aliyun\.linkedmall\.order\.unifiedrenderbuyorder/ script-path=https://raw.githubusercontent.com/hyacinth-01/checkin-worker/main/loon/band.js, tag=手环抓参, requires-body=false, timeout=10
+http-response https?://h5api\.m\.tmall\.com/h5/mtop\.aliyun\.linkedmall\.order\.unifiedrenderbuyorder/ script-path=https://raw.githubusercontent.com/hyacinth-01/checkin-worker/main/loon/band.js, tag=手环抓地址, requires-body=true, timeout=10
+cron "50 59 9 * * *" script-path=https://raw.githubusercontent.com/hyacinth-01/checkin-worker/main/loon/band.js, tag=手环抢兑, timeout=120
+
+[MITM]
+hostname = h5api.m.tmall.com

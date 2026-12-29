@@ -1,5 +1,5 @@
-// 支付宝积分手环10抢兑 v1
-const KEY = "alipay_band_capture_v1";
+// 支付宝积分手环10抢兑 v4
+const KEY = "alipay_band_capture_v4";
 const ITEM = { itemId: "1088304849957", skuId: "6143201301019", lmItemId: "10027451-1088304849957" };
 
 function md5cycle(x, k) {
@@ -75,7 +75,7 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
         cap.addressId = def.addressId;
         cap.points = model.buyerCurrentPoints;
         $persistentStore.write(JSON.stringify(cap), KEY);
-        notify("手环抢兑 v3", "参数已记下", "积分 " + cap.points + "，明早 10:00 自动抢");
+        notify("手环抢兑 v4", "参数已记下", "积分 " + cap.points + "，明早 10:00 自动抢");
       }
     }
   } catch (e) { console.log("[band] resp err " + e); }
@@ -84,13 +84,13 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
   // cron 抢兑
   const cap = JSON.parse($persistentStore.read(KEY) || "{}");
   if (!cap.cookie || !cap.addressId) {
-    notify("手环抢兑 v3", "没抓到参数", "先进一次手环确认订单页再抢");
+    notify("手环抢兑 v4", "没抓到参数", "先进一次手环确认订单页再抢");
     $done();
   } else {
     const tokenM = cap.cookie.match(/_m_h5_tk=([^_;]+)/);
     const token = tokenM ? tokenM[1] : "";
-    let tries = 0, stopped = false, pending = 0, lastMsg = "";
-    const deadline = Date.now() + 90000;
+    let tries = 0, doneCount = 0, stopped = false, pending = 0, lastMsg = "无回复"; const testMode = (typeof $argument !== "undefined" && String($argument).indexOf("test") >= 0); notify("手环抢兑 v4", testMode ? "测试开始" : "开始抢", testMode ? "只试 3 次" : "9:59:50 已启动");
+    const deadline = Date.now() + (testMode ? 2000 : 90000);
     function attempt() {
       if (stopped) return;
       tries++; pending++;
@@ -104,8 +104,8 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
       const url = "https://h5api.m.tmall.com/h5/mtop.aliyun.linkedmall.order.create/1.0/?jsv=" + cap.jsv +
         "&appKey=" + cap.appKey + "&t=" + t + "&sign=" + sign +
         "&api=mtop.aliyun.linkedmall.order.create&v=1.0&autoMsg=true&ignTbpass=true&type=jsonp&dataType=jsonp&callback=mtopjsonp1&data=" + encodeURIComponent(data);
-      $httpClient.get({ url: url, headers: { Cookie: cap.cookie, Referer: "https://pages.tmall.com/", "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15" }, timeout: 3000 }, (err, resp, body) => {
-        pending--;
+      $httpClient.get({ url: url, headers: { Cookie: cap.cookie, Referer: "https://pages.tmall.com/", "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15" }, timeout: 3000, node: "DIRECT" }, (err, resp, body) => {
+        pending--; doneCount++;
         let msg = err ? String(err) : "";
         try {
           const m = (body || "").match(/mtopjsonp\d*\((.*)\)\s*$/s);
@@ -114,17 +114,18 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
             msg = (j.ret || []).join(",") + " " + ((j.data && j.data.message) || "");
             if ((j.ret || []).join("").indexOf("SUCCESS") >= 0 && j.data && j.data.code === "0000") {
               stopped = true;
-              notify("手环抢兑 v3", "抢到了！", "第 " + tries + " 次提交成功，去支付宝付款 1 元");
+              notify("手环抢兑 v4", "抢到了！", "第 " + tries + " 次提交成功，去支付宝付款 1 元");
               $done(); return;
             }
           }
         } catch (e) {}
         console.log("[band] try " + tries + " " + msg);
         lastMsg = msg;
-        if (Date.now() >= deadline && pending <= 0 && !stopped) { notify("手环抢兑 v3", "没抢到", "试了 " + tries + " 次：" + lastMsg); $done(); }
+        if (Date.now() >= deadline && pending <= 0 && !stopped) { stopped = true; notify("手环抢兑 v4", testMode ? "测试完成" : "没抢到", "发出 " + tries + " 次，收到回复 " + doneCount + " 次：" + lastMsg); $done(); }
       });
     }
-    const launch = () => { if (stopped || Date.now() >= deadline) return; attempt(); setTimeout(launch, 300); };
+    const launch = () => { if (stopped || Date.now() >= deadline) return; attempt(); setTimeout(launch, testMode ? 700 : 300); };
     launch();
+    setTimeout(() => { if (!stopped) { stopped = true; notify("手环抢兑 v4", testMode ? "测试结束" : "没抢到", "发出 " + tries + " 次，收到回复 " + doneCount + " 次，未回复 " + pending + " 次：" + lastMsg); $done(); } }, testMode ? 8000 : 100000);
   }
 }
