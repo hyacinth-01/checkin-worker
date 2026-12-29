@@ -1,5 +1,5 @@
 // 支付宝积分手环10抢兑 v4
-const KEY = "alipay_band_capture_v4";
+const KEY = "alipay_band_capture_v1";
 const ITEM = { itemId: "1088304849957", skuId: "6143201301019", lmItemId: "10027451-1088304849957" };
 
 function md5cycle(x, k) {
