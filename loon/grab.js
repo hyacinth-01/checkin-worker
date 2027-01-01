@@ -1,5 +1,6 @@
-// 支付宝积分通用抢兑 v1
+// 支付宝积分通用抢兑 v2
 const KEY = "alipay_band_capture_v1";
+const LOCK_KEY = "alipay_grab_lock_v2";
 let ITEM = null;
 
 function md5cycle(x, k) {
@@ -78,32 +79,41 @@ if (typeof $request !== "undefined" && typeof $response === "undefined") {
       const im = body.match(/"itemId"\s*:\s*"?([0-9]{6,})"?/);
       const sm = body.match(/"skuId"\s*:\s*"?([0-9]{6,})"?/);
       const lm = body.match(/"lmItemId"\s*:\s*"([0-9]+-[0-9]+)"/);
-      if (im && sm && lm) { cap.item = { itemId: im[1], skuId: sm[1], lmItemId: lm[1] }; }
+      // 只认本次确认页抓到的商品，绝不用上次记下的旧商品连发
+      const freshItem = (im && sm && lm) ? { itemId: im[1], skuId: sm[1], lmItemId: lm[1] } : null;
+      if (freshItem) { cap.item = freshItem; cap.itemTime = Date.now(); }
       $persistentStore.write(JSON.stringify(cap), KEY);
       const now = new Date();
       const mins = now.getHours() * 60 + now.getMinutes();
-      if (cap.item && cap.cookie && cap.addressId && mins >= 599 && mins <= 602) {
-        ITEM = cap.item;
-        notify("通用抢兑 v1", "参数已抓，开始连发", "积分 " + cap.points);
-        grab(cap);
+      if (freshItem && cap.cookie && cap.addressId && mins >= 599 && mins <= 602) {
+        const lastStart = Number($persistentStore.read(LOCK_KEY) || 0);
+        if (Date.now() - lastStart < 100000) {
+          notify("通用抢兑 v2", "已在连发中", "不重复启动");
+          $done({});
+        } else {
+          $persistentStore.write(String(Date.now()), LOCK_KEY);
+          ITEM = freshItem;
+          notify("通用抢兑 v2", "参数已抓，开始连发", "积分 " + cap.points);
+          grab(cap);
+        }
       } else {
-        notify("通用抢兑 v1", "参数已记下", cap.item ? "开抢时点立即兑换即自动连发" : "没抓到商品编号");
+        notify("通用抢兑 v2", freshItem ? "参数已记下" : "这次没抓齐参数", freshItem ? "开抢时点立即兑换即自动连发" : "不会拿旧商品凑数，请重新进确认页");
         $done({});
       }
     } else $done({});
   } catch (e) { console.log("[grab] resp err " + e); $done({}); }
 } else {
   const cap0 = JSON.parse($persistentStore.read(KEY) || "{}");
-  if (cap0.item) { ITEM = cap0.item; grab(cap0); } else { notify("通用抢兑 v1", "没抓到参数", "开抢时点立即兑换"); $done(); }
+  if (cap0.item) { ITEM = cap0.item; grab(cap0); } else { notify("通用抢兑 v2", "没抓到参数", "开抢时点立即兑换"); $done(); }
 }
 function grab(cap) {
   if (!cap.cookie || !cap.addressId) {
-    notify("通用抢兑 v1", "没抓到参数", "开抢时点立即兑换");
+    notify("通用抢兑 v2", "没抓到参数", "开抢时点立即兑换");
     $done();
   } else {
     const tokenM = cap.cookie.match(/_m_h5_tk=([^_;]+)/);
     const token = tokenM ? tokenM[1] : "";
-    let tries = 0, doneCount = 0, stopped = false, pending = 0, lastMsg = "无回复"; const testMode = (typeof $argument !== "undefined" && String($argument).indexOf("test") >= 0); notify("通用抢兑 v1", testMode ? "测试开始" : "开始抢", testMode ? "只试 3 次" : "9:59:50 已启动");
+    let tries = 0, doneCount = 0, stopped = false, pending = 0, lastMsg = "无回复"; const testMode = (typeof $argument !== "undefined" && String($argument).indexOf("test") >= 0); notify("通用抢兑 v2", testMode ? "测试开始" : "开始抢", testMode ? "只试 3 次" : "9:59:50 已启动");
     const deadline = Date.now() + (testMode ? 2000 : 90000);
     function attempt() {
       if (stopped) return;
@@ -128,18 +138,18 @@ function grab(cap) {
             msg = (j.ret || []).join(",") + " " + ((j.data && j.data.message) || "");
             if ((j.ret || []).join("").indexOf("SUCCESS") >= 0 && j.data && j.data.code === "0000") {
               stopped = true;
-              notify("通用抢兑 v1", "抢到了！", "第 " + tries + " 次提交成功，去支付宝付款 1 元");
+              notify("通用抢兑 v2", "抢到了！", "第 " + tries + " 次提交成功，去支付宝付款 1 元");
               $done(); return;
             }
           }
         } catch (e) {}
         console.log("[grab] try " + tries + " " + msg);
         lastMsg = msg;
-        if (Date.now() >= deadline && pending <= 0 && !stopped) { stopped = true; notify("通用抢兑 v1", testMode ? "测试完成" : "没抢到", "发出 " + tries + " 次，收到回复 " + doneCount + " 次：" + lastMsg); $done(); }
+        if (Date.now() >= deadline && pending <= 0 && !stopped) { stopped = true; notify("通用抢兑 v2", testMode ? "测试完成" : "没抢到", "发出 " + tries + " 次，收到回复 " + doneCount + " 次：" + lastMsg); $done(); }
       });
     }
     const launch = () => { if (stopped || Date.now() >= deadline) return; attempt(); setTimeout(launch, testMode ? 700 : 300); };
     launch();
-    setTimeout(() => { if (!stopped) { stopped = true; notify("通用抢兑 v1", testMode ? "测试结束" : "没抢到", "发出 " + tries + " 次，收到回复 " + doneCount + " 次，未回复 " + pending + " 次：" + lastMsg); $done(); } }, testMode ? 8000 : 100000);
+    setTimeout(() => { if (!stopped) { stopped = true; notify("通用抢兑 v2", testMode ? "测试结束" : "没抢到", "发出 " + tries + " 次，收到回复 " + doneCount + " 次，未回复 " + pending + " 次：" + lastMsg); $done(); } }, testMode ? 8000 : 100000);
   }
 }
